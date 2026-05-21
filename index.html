@@ -3,182 +3,294 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>租約統計工具 - 自動偵測版</title>
+    <title>租約統計系統 Pro</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
     <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', 'Microsoft JhengHei', sans-serif; }
+        .grid-cell { @apply border-r border-b border-slate-100 p-2 text-xs min-w-[120px] outline-none transition-colors; }
+        .grid-cell:focus { @apply bg-indigo-50 ring-1 ring-inset ring-indigo-400; }
+        .header-cell { @apply bg-slate-50 border-r border-b border-slate-200 p-3 text-[11px] font-bold text-slate-500 sticky top-0 z-20 text-center uppercase tracking-wider; }
+        .stat-card { @apply bg-white rounded-3xl shadow-sm border border-slate-100 p-6 transition-all hover:shadow-xl hover:-translate-y-1; }
+        .tab-btn { @apply px-8 py-4 font-semibold text-sm transition-all relative; }
+        .tab-active { @apply text-indigo-600; }
+        .tab-active::after { content: ''; @apply absolute bottom-0 left-0 w-full h-1 bg-indigo-600 rounded-t-full; }
+        .glass-dark { background: rgba(30, 41, 59, 0.95); backdrop-filter: blur(8px); }
+        /* 隱藏捲軸但保留功能 */
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+    </style>
 </head>
-<body class="bg-gray-50 min-h-screen p-4 md:p-8">
-    <div class="max-w-6xl mx-auto bg-white p-6 rounded-2xl shadow-xl">
-        <h1 class="text-2xl font-bold text-gray-800 mb-2">📊 租約續約統計工具</h1>
-        <p class="text-sm text-gray-500 mb-6">支援標題列位移自動偵測，排除押金件</p>
+<body class="bg-slate-50 text-slate-900 min-h-screen">
 
-        <div class="mb-8 p-8 border-4 border-dashed border-indigo-100 rounded-xl bg-indigo-50/30 text-center">
-            <input type="file" id="upload" accept=".xlsx, .xls" class="hidden" />
-            <label for="upload" class="cursor-pointer bg-indigo-600 hover:bg-indigo-700 text-white px-8 py-3 rounded-lg font-bold shadow transition inline-block">
-                選取 Excel 檔案上傳
-            </label>
-            <p id="fileName" class="mt-3 text-gray-400 text-xs font-mono italic"></p>
+    <div class="max-w-[1600px] mx-auto p-6 md:p-10">
+        
+        <!-- Header -->
+        <header class="flex justify-between items-center mb-10">
+            <div>
+                <h1 class="text-3xl font-800 tracking-tighter text-slate-800 flex items-center">
+                    <span class="bg-indigo-600 text-white px-3 py-1 rounded-2xl mr-3 text-lg font-bold shadow-indigo-200 shadow-lg">PRO</span>
+                    續約數據統計中心
+                </h1>
+                <p class="text-slate-400 text-sm mt-1">精確排查重複、押金件與非租金行</p>
+            </div>
+            <div class="flex items-center space-x-4">
+                <span id="processInfo" class="text-xs font-semibold text-slate-400 bg-slate-100 px-4 py-2 rounded-full">等待資料輸入...</span>
+                <button onclick="processStats()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-10 py-3 rounded-2xl font-bold shadow-lg shadow-indigo-100 transition-all active:scale-95">
+                    開始智慧統計
+                </button>
+            </div>
+        </header>
+
+        <!-- Stats Grid -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-10">
+            <div class="stat-card border-t-4 border-t-blue-500">
+                <div class="flex justify-between items-start">
+                    <span class="text-slate-400 font-bold text-xs">月繳數量</span>
+                    <span class="text-blue-100 text-2xl">📅</span>
+                </div>
+                <div id="countMonth" class="text-4xl font-800 mt-2 text-slate-800">0</div>
+                <div class="text-[10px] text-blue-500 font-bold mt-1 uppercase tracking-widest">Monthly (1M)</div>
+            </div>
+            <div class="stat-card border-t-4 border-t-emerald-500">
+                <div class="flex justify-between items-start">
+                    <span class="text-slate-400 font-bold text-xs">季繳數量</span>
+                    <span class="text-emerald-100 text-2xl">🌱</span>
+                </div>
+                <div id="countQuarter" class="text-4xl font-800 mt-2 text-slate-800">0</div>
+                <div class="text-[10px] text-emerald-500 font-bold mt-1 uppercase tracking-widest">Quarterly (3M)</div>
+            </div>
+            <div class="stat-card border-t-4 border-t-orange-500">
+                <div class="flex justify-between items-start">
+                    <span class="text-slate-400 font-bold text-xs">半年繳數量</span>
+                    <span class="text-orange-100 text-2xl">🍂</span>
+                </div>
+                <div id="countHalfYear" class="text-4xl font-800 mt-2 text-slate-800">0</div>
+                <div class="text-[10px] text-orange-500 font-bold mt-1 uppercase tracking-widest">Semi-Annual (6M)</div>
+            </div>
+            <div class="stat-card border-t-4 border-t-rose-500">
+                <div class="flex justify-between items-start">
+                    <span class="text-slate-400 font-bold text-xs">年繳數量</span>
+                    <span class="text-rose-100 text-2xl">🏆</span>
+                </div>
+                <div id="countYear" class="text-4xl font-800 mt-2 text-slate-800">0</div>
+                <div class="text-[10px] text-rose-500 font-bold mt-1 uppercase tracking-widest">Annual (12M)</div>
+            </div>
         </div>
 
-        <div id="resultArea" class="hidden">
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
-                <!-- 週期 -->
-                <div class="bg-slate-800 text-white p-6 rounded-2xl">
-                    <h2 class="text-slate-400 font-bold mb-4 flex items-center">🔄 續約週期數量</h2>
-                    <div class="grid grid-cols-2 gap-4">
-                        <div class="bg-slate-700 p-4 rounded-xl border border-slate-600">
-                            <span class="text-xs opacity-60">月繳 (1m)</span>
-                            <span id="countMonth" class="text-3xl font-bold block text-blue-400">0</span>
-                        </div>
-                        <div class="bg-slate-700 p-4 rounded-xl border border-slate-600">
-                            <span class="text-xs opacity-60">季繳 (3m)</span>
-                            <span id="countQuarter" class="text-3xl font-bold block text-emerald-400">0</span>
-                        </div>
-                        <div class="bg-slate-700 p-4 rounded-xl border border-slate-600">
-                            <span class="text-xs opacity-60">半年繳 (6m)</span>
-                            <span id="countHalfYear" class="text-3xl font-bold block text-amber-400">0</span>
-                        </div>
-                        <div class="bg-slate-700 p-4 rounded-xl border border-slate-600">
-                            <span class="text-xs opacity-60">年繳 (12m)</span>
-                            <span id="countYear" class="text-3xl font-bold block text-rose-400">0</span>
-                        </div>
-                    </div>
+        <!-- Payment Stats -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-10">
+            <div class="glass-dark rounded-3xl p-8 text-white flex justify-between items-center shadow-2xl relative overflow-hidden group">
+                <div class="absolute -right-4 -bottom-4 text-white opacity-5 text-8xl font-black group-hover:scale-110 transition-transform">CATHAY</div>
+                <div>
+                    <div class="text-indigo-300 font-bold text-xs uppercase tracking-widest mb-1">Bank Payment</div>
+                    <div class="text-2xl font-bold">國泰世華 刷卡</div>
                 </div>
-                <!-- 刷卡 -->
-                <div class="bg-teal-900 text-white p-6 rounded-2xl text-center flex flex-col justify-center">
-                    <h2 class="text-teal-400 font-bold mb-4">💳 特殊付款統計</h2>
-                    <div class="space-y-4">
-                        <div class="flex justify-between items-center bg-teal-800 p-4 rounded-xl">
-                            <span>國泰世華</span>
-                            <span id="countCathay" class="text-3xl font-bold text-white">0</span>
-                        </div>
-                        <div class="flex justify-between items-center bg-teal-800 p-4 rounded-xl">
-                            <span>中信分期 (≤85折)</span>
-                            <span id="countCTBC" class="text-3xl font-bold text-white">0</span>
-                        </div>
-                    </div>
+                <div id="countCathay" class="text-6xl font-800">0</div>
+            </div>
+            <div class="bg-teal-900 rounded-3xl p-8 text-white flex justify-between items-center shadow-2xl relative overflow-hidden group">
+                <div class="absolute -right-4 -bottom-4 text-white opacity-5 text-8xl font-black group-hover:scale-110 transition-transform">CTBC</div>
+                <div>
+                    <div class="text-teal-300 font-bold text-xs uppercase tracking-widest mb-1">Installment Plan</div>
+                    <div class="text-2xl font-bold">中信分期 85折(含)</div>
+                </div>
+                <div id="countCTBC" class="text-6xl font-800">0</div>
+            </div>
+        </div>
+
+        <!-- Main Input Section -->
+        <div class="bg-white rounded-[2.5rem] shadow-xl shadow-slate-200/50 border border-slate-100 overflow-hidden flex flex-col h-[65vh]">
+            <div class="flex items-center bg-white border-b border-slate-100 px-4">
+                <button onclick="switchTab('file')" id="tabFile" class="tab-btn tab-active">📁 檔案上傳導入</button>
+                <button onclick="switchTab('grid')" id="tabGrid" class="tab-btn text-slate-400">⌨️ 網格直接編輯</button>
+                <div class="ml-auto">
+                    <button onclick="clearGrid()" class="text-xs font-bold text-rose-400 hover:text-rose-600 px-4 py-2 transition-colors">清空所有網格</button>
                 </div>
             </div>
 
-            <h2 class="font-bold text-gray-700 mb-2">資料核對預覽 (已排除押金)</h2>
-            <div class="overflow-x-auto border rounded-xl shadow-inner bg-gray-50 max-h-96">
-                <table class="w-full text-sm text-left">
-                    <thead class="bg-gray-200 sticky top-0">
-                        <tr>
-                            <th class="p-3 border-r">單位</th>
-                            <th class="p-3 border-r">姓名</th>
-                            <th class="p-3 border-r">使用期限</th>
-                            <th class="p-3">會計科目</th>
-                        </tr>
-                    </thead>
-                    <tbody id="tableBody"></tbody>
-                </table>
+            <!-- Upload View -->
+            <div id="fileView" class="flex-1 flex flex-col items-center justify-center bg-slate-50 p-10">
+                <div class="w-full max-w-md bg-white p-10 rounded-[2rem] shadow-sm border border-slate-200 text-center hover:border-indigo-400 transition-all cursor-pointer group" onclick="document.getElementById('upload').click()">
+                    <input type="file" id="upload" accept=".xlsx, .xls" class="hidden" onchange="importExcel(this)" />
+                    <div class="w-20 h-20 bg-indigo-50 text-indigo-600 rounded-3xl flex items-center justify-center text-3xl mx-auto mb-6 group-hover:scale-110 transition-transform">📥</div>
+                    <h3 class="text-xl font-bold text-slate-800">載入報表檔案</h3>
+                    <p class="text-slate-400 text-sm mt-2 px-6">選取您的 Excel 檔案，系統會自動將資料對應至網格中</p>
+                </div>
+            </div>
+
+            <!-- Grid View -->
+            <div id="gridView" class="hidden flex-1 overflow-auto bg-slate-50 p-6 no-scrollbar">
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                    <table class="w-full border-collapse" id="excelGrid">
+                        <thead><tr id="gridHeader"></tr></thead>
+                        <tbody id="gridBody"></tbody>
+                    </table>
+                </div>
             </div>
         </div>
+
+        <footer class="mt-8 text-center text-slate-300 text-[10px] font-bold uppercase tracking-[0.2em]">
+            Precision Rental Statistics System &copy; 2024
+        </footer>
     </div>
 
     <script>
-        document.getElementById('upload').addEventListener('change', handleFile);
+        const COL_NAMES = ["繳費日期", "姓名", "單位", "滯納金", "保險金", "押金", "租金", "包材", "搬運", "其他", "稅1", "稅2", "合計", "會計科目", "使用期限", "轉帳日", "帳號", "合約#", "成交人", "含稅", "發票號碼", "繳款備註"];
+        
+        function initGrid() {
+            const headerRow = document.getElementById('gridHeader');
+            COL_NAMES.forEach(name => {
+                const th = document.createElement('th');
+                th.className = "header-cell";
+                th.innerText = name;
+                headerRow.appendChild(th);
+            });
+            const body = document.getElementById('gridBody');
+            for(let r=0; r<100; r++) { 
+                const tr = document.createElement('tr');
+                COL_NAMES.forEach((_, c) => {
+                    const td = document.createElement('td');
+                    td.className = "grid-cell";
+                    td.contentEditable = "true";
+                    td.addEventListener('paste', handlePaste);
+                    td.dataset.row = r;
+                    td.dataset.col = c;
+                    tr.appendChild(td);
+                });
+                body.appendChild(tr);
+            }
+        }
 
-        function handleFile(e) {
-            const file = e.target.files[0];
-            if (!file) return;
-            document.getElementById('fileName').innerText = file.name;
+        function switchTab(mode) {
+            document.getElementById('fileView').style.display = (mode === 'file' ? 'flex' : 'none');
+            document.getElementById('gridView').style.display = (mode === 'grid' ? 'block' : 'none');
+            document.getElementById('tabFile').className = `tab-btn ${mode === 'file' ? 'tab-active' : 'text-slate-400'}`;
+            document.getElementById('tabGrid').className = `tab-btn ${mode === 'grid' ? 'tab-active' : 'text-slate-400'}`;
+        }
 
+        function handlePaste(e) {
+            e.preventDefault();
+            const text = (e.clipboardData || window.clipboardData).getData('text');
+            const rows = text.split(/\r\n|\n|\r/).map(row => row.split('\t'));
+            const startRow = parseInt(this.dataset.row);
+            const startCol = parseInt(this.dataset.col);
+            const table = document.getElementById('excelGrid');
+
+            rows.forEach((rowData, rIdx) => {
+                const targetRow = table.rows[startRow + rIdx + 1];
+                if (targetRow) {
+                    rowData.forEach((value, cIdx) => {
+                        const targetCell = targetRow.cells[startCol + cIdx];
+                        if (targetCell) targetCell.innerText = value.trim();
+                    });
+                }
+            });
+        }
+
+        function importExcel(input) {
+            const file = input.files[0];
             const reader = new FileReader();
-            reader.onload = function(event) {
-                const data = new Uint8Array(event.target.result);
-                const workbook = XLSX.read(data, { type: 'array' });
-                const sheet = workbook.Sheets[workbook.SheetNames[0]];
-                
-                // 使用 header: 1 讀取為原始二維陣列
-                const rows = XLSX.utils.sheet_to_json(sheet, { header: 1 });
-                findHeaderAndProcess(rows);
+            reader.onload = function(e) {
+                const workbook = XLSX.read(new Uint8Array(e.target.result), {type: 'array'});
+                const json = XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]], {header: 1});
+                clearGrid();
+                const table = document.getElementById('excelGrid');
+                json.forEach((rowData, rIdx) => {
+                    const targetRow = table.rows[rIdx + 1];
+                    if (targetRow) {
+                        rowData.forEach((val, cIdx) => {
+                            if (cIdx < COL_NAMES.length) targetRow.cells[cIdx].innerText = val;
+                        });
+                    }
+                });
+                switchTab('grid');
+                document.getElementById('processInfo').innerText = "檔案載入成功，請點擊統計。";
             };
             reader.readAsArrayBuffer(file);
         }
 
-        function findHeaderAndProcess(rows) {
-            let headerIdx = -1;
-            // 尋找包含「姓名」或「單位」的那一列作為標題列
-            for (let i = 0; i < rows.length; i++) {
-                if (rows[i].includes("姓名") || rows[i].includes("單位")) {
-                    headerIdx = i;
-                    break;
-                }
-            }
+        function clearGrid() {
+            Array.from(document.querySelectorAll('.grid-cell')).forEach(c => c.innerText = "");
+        }
 
-            if (headerIdx === -1) {
-                alert("找不到標題列，請確保 Excel 內有「姓名」與「單位」欄位");
-                return;
-            }
-
-            const headers = rows[headerIdx];
-            const dataRows = rows.slice(headerIdx + 1);
+        function processStats() {
+            const table = document.getElementById('excelGrid');
+            const rows = Array.from(table.rows).slice(1);
             
-            // 轉換為物件陣列
-            const jsonData = dataRows.map(row => {
+            let allRows = rows.map(tr => {
                 let obj = {};
-                headers.forEach((h, i) => { obj[h] = row[i]; });
+                COL_NAMES.forEach((name, i) => {
+                    obj[name] = tr.cells[i].innerText.trim();
+                });
                 return obj;
+            }).filter(o => o["姓名"] !== "" && o["單位"] !== "");
+
+            if (allRows.length === 0) return alert("網格內無資料");
+
+            const customerMap = new Map();
+
+            allRows.forEach(row => {
+                const key = `${row["單位"]}_${row["姓名"]}`;
+                if (!customerMap.has(key)) {
+                    customerMap.set(key, {
+                        unit: row["單位"], name: row["姓名"],
+                        hasDeposit: false, rentRows: [], allSubjects: []
+                    });
+                }
+
+                let client = customerMap.get(key);
+                const depositVal = parseFloat(row["押金"].replace(/[$,]/g, '')) || 0;
+                const rentVal = parseFloat(row["租金"].replace(/[$,]/g, '')) || 0;
+
+                if (depositVal > 0) client.hasDeposit = true;
+                if (rentVal > 0) client.rentRows.push(row);
+                if (row["會計科目"]) client.allSubjects.push(row["會計科目"]);
             });
 
-            // 統計邏輯
             let stats = { m1: 0, m3: 0, m6: 0, m12: 0, cathay: 0, ctbc: 0 };
-            const tableBody = document.getElementById('tableBody');
-            tableBody.innerHTML = '';
+            let countTotal = 0;
 
-            // 排序 (單位 -> 姓名)
-            jsonData.sort((a, b) => {
-                const uA = String(a["單位"] || "");
-                const uB = String(b["單位"] || "");
-                if (uA !== uB) return uA.localeCompare(uB);
-                return String(a["姓名"] || "").localeCompare(String(b["姓名"] || ""), 'zh-Hant');
-            });
+            customerMap.forEach((client) => {
+                if (client.hasDeposit || client.rentRows.length === 0) return;
+                countTotal++;
 
-            jsonData.forEach(row => {
-                const deposit = parseFloat(row["押金"] || 0);
-                if (deposit > 0) return; // 排除押金大於 0 的件
-
-                const period = String(row["使用期限"] || "");
-                const subject = String(row["會計科目"] || "");
-                const name = String(row["姓名"] || "");
-
-                if (!name || name === "undefined") return; // 排除空行
-
-                // 統計週期
+                const primaryRow = client.rentRows[0];
+                const period = primaryRow["使用期限"];
                 if (period.includes("12個月")) stats.m12++;
                 else if (period.includes("6個月")) stats.m6++;
                 else if (period.includes("3個月")) stats.m3++;
                 else if (period.includes("1個月")) stats.m1++;
 
-                // 統計支付
-                if (subject.includes("國泰世華")) stats.cathay++;
-                if (subject.includes("中信") && /85折|8折|75折|7折|6折/.test(subject)) {
+                const combinedSubjects = client.allSubjects.join(" ");
+                if (combinedSubjects.includes("國泰")) stats.cathay++;
+                if (combinedSubjects.includes("中信") && (combinedSubjects.includes("85") || combinedSubjects.includes("8折") || combinedSubjects.includes("7") || combinedSubjects.includes("6"))) {
+                    stats.ctbc++;
+                } else if (combinedSubjects.includes("分期85折")) {
                     stats.ctbc++;
                 }
-
-                // 表格顯示
-                const tr = document.createElement('tr');
-                tr.className = "hover:bg-white border-b border-gray-100";
-                tr.innerHTML = `
-                    <td class="p-3 border-r">${row["單位"] || ''}</td>
-                    <td class="p-3 border-r font-medium">${row["姓名"] || ''}</td>
-                    <td class="p-3 border-r text-indigo-600">${period}</td>
-                    <td class="p-3 text-xs text-gray-400">${subject}</td>
-                `;
-                tableBody.appendChild(tr);
             });
 
-            // 更新 UI
-            document.getElementById('countMonth').innerText = stats.m1;
-            document.getElementById('countQuarter').innerText = stats.m3;
-            document.getElementById('countHalfYear').innerText = stats.m6;
-            document.getElementById('countYear').innerText = stats.m12;
-            document.getElementById('countCathay').innerText = stats.cathay;
-            document.getElementById('countCTBC').innerText = stats.ctbc;
-            document.getElementById('resultArea').classList.remove('hidden');
+            // Update UI with Animation
+            updateCounter('countMonth', stats.m1);
+            updateCounter('countQuarter', stats.m3);
+            updateCounter('countHalfYear', stats.m6);
+            updateCounter('countYear', stats.m12);
+            updateCounter('countCathay', stats.cathay);
+            updateCounter('countCTBC', stats.ctbc);
+            
+            document.getElementById('processInfo').innerText = `統計完畢：排除重複後共 ${countTotal} 位客戶`;
         }
+
+        function updateCounter(id, value) {
+            const el = document.getElementById(id);
+            el.innerText = value;
+            el.classList.remove('animate-bounce');
+            void el.offsetWidth;
+            el.classList.add('animate-bounce');
+            setTimeout(() => el.classList.remove('animate-bounce'), 1000);
+        }
+
+        window.onload = initGrid;
     </script>
 </body>
 </html>
